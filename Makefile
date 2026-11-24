@@ -14,7 +14,8 @@ INCLUDE_FLAG=-I$(INCLUDE_DIR) -I$(BUILDIT_DIR)/include
 
 SRCS=$(wildcard $(SRC_DIR)/core/*.cpp) $(wildcard $(SRC_DIR)/modules/*.cpp)
 OBJS=$(subst $(SRC_DIR),$(BUILD_DIR),$(SRCS:.cpp=.o))
-
+DPDK_CFLAGS := $(shell pkg-config --cflags libdpdk)
+DPDK_LIBS := $(shell pkg-config --libs libdpdk)
 
 $(shell mkdir -p $(SCRATCH_DIR))
 $(shell mkdir -p $(BUILD_DIR))
@@ -30,6 +31,7 @@ $(shell mkdir -p $(BUILD_DIR)/test/simple_test_inorder)
 $(shell mkdir -p $(BUILD_DIR)/test/simple_test_reliable)
 $(shell mkdir -p $(BUILD_DIR)/test/simple_test_posix)
 $(shell mkdir -p $(BUILD_DIR)/test/simple_test_linux)
+$(shell mkdir -p $(BUILD_DIR)/test/simple_test_dpdk)
 $(shell mkdir -p $(BUILD_DIR)/runtime/mlx5_impl)
 $(shell mkdir -p $(BUILD_DIR)/runtime/posix)
 $(shell mkdir -p $(BUILD_DIR)/utils)
@@ -201,6 +203,15 @@ simple_test_posix_network: mlx5_runtime posix_interface $(SIMPLE_RUNTIME_OBJS)
 	$(CXX) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/runtime/mlx5_impl/halloc.o $(BUILD_DIR)/runtime/mlx5_impl/transport.o $(BUILD_DIR)/test/simple_test_posix/server.o -o $(BUILD_DIR)/test/simple_posix_network_server $(BUILD_DIR)/runtime/posix/network.o $(BUILD_DIR)/runtime/nb_mlx5_transport.o $(RDMA_CORE_FLAGS) -libverbs -lmlx5
 	$(CXX) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/runtime/mlx5_impl/halloc.o $(BUILD_DIR)/runtime/mlx5_impl/transport.o $(BUILD_DIR)/test/simple_test_posix/client.o -o $(BUILD_DIR)/test/simple_posix_network_client $(BUILD_DIR)/runtime/posix/network.o $(BUILD_DIR)/runtime/nb_mlx5_transport.o $(RDMA_CORE_FLAGS) -libverbs -lmlx5
 
+
+.PHONY: simple_test_dpdk
+simple_test_dpdk: executables $(SIMPLE_RUNTIME_OBJS)
+	mkdir -p $(BUILD_DIR)/test/simple_test_dpdk
+	$(CC) $(RCFLAGS) $(DPDK_CFLAGS) -c $(TEST_DIR)/test_simple_dpdk/server.c -o $(BUILD_DIR)/test/simple_test_dpdk/server.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR) 
+	$(CC) $(RCFLAGS) $(DPDK_CFLAGS) -c $(TEST_DIR)/test_simple_dpdk/client.c -o $(BUILD_DIR)/test/simple_test_dpdk/client.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)
+	$(CC) $(RCFLAGS) $(DPDK_CFLAGS) -c $(RUNTIME_DIR)/nb_dpdk_transport.c -o $(BUILD_DIR)/runtime/nb_dpdk_transport.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)
+	$(CC) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/test/simple_test_dpdk/server.o $(BUILD_DIR)/runtime/nb_dpdk_transport.o -o $(BUILD_DIR)/test/simple_dpdk_server $(DPDK_LIBS)
+	$(CC) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/test/simple_test_dpdk/client.o $(BUILD_DIR)/runtime/nb_dpdk_transport.o -o $(BUILD_DIR)/test/simple_dpdk_client $(DPDK_LIBS)
 
 simple_test_run: simple_test
 	$(BUILD_DIR)/test/simple_server &

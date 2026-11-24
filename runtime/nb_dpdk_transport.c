@@ -18,6 +18,7 @@
 #define NUM_MBUFS 8191
 #define MBUF_CACHE_SIZE 250
 #define BURST_SIZE 1
+#define DPDK_MAX_PACKET_SIZE 1024
 
 #include "nb_runtime.h"
 #include <sys/poll.h>
@@ -158,7 +159,6 @@ int nb__dpdk_init(int argc, char **argv){
 	return 0;
 }
 
-
 void nb__dpdk_deinit(void){
     if (dpdk_initialized != 1)
         return ;
@@ -210,4 +210,34 @@ char* nb__poll_packet(int* size, int headroom) {
     rte_pktmbuf_free(bufs[0]);
     *size = len;
     return buf;
+}
+
+int nb__send_packet(char* buf, int len) {
+	if (!dpdk_initialized || buf == NULL || len <= 0 || len > UINT16_MAX) {
+		return -1;
+	}
+	struct rte_mbuf *mbuf = rte_pktmbuf_alloc(dpdk_mbuf_pool);
+	if (mbuf == NULL)
+		return -1;
+	char *data = rte_pktmbuf_append(mbuf, (uint16_t)len);
+	if (data == NULL) {
+		rte_pktmbuf_free(mbuf);
+		return -1;
+	}
+	memcpy(data, buf, len);
+	const uint16_t tx_count = rte_eth_tx_burst(dpdk_port_id, 0, &mbuf, 1);
+	if (tx_count != 1) {
+		rte_pktmbuf_free(mbuf);
+		return -1;
+	}
+	/* Accepted mbufs belong to the driver; the caller still owns buf. */
+	return len;
+}
+
+char* nb__request_send_buffer(void) {
+	return malloc((size_t)nb__packet_headroom  + DPDK_MAX_PACKET_SIZE);
+}
+void* nb__return_send_buffer(char* p) {
+	free(p);
+	return NULL;
 }
