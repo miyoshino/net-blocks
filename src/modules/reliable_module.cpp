@@ -49,6 +49,9 @@ static void redelivery_cb(builder::dyn_var<runtime::timer_t*> t, builder::dyn_va
 }
 
 void reliable_module::gen_timer_callback(std::ostream &oss) {	
+	// Disabled reliability has no sequence/ACK fields or redelivery timer.
+	if (!is_enabled)
+		return;
 	auto ast = builder::builder_context().extract_function_ast(redelivery_cb, "nb__reliable_redelivery_timer_cb");
 	block::eliminate_redundant_vars(ast);
 	block::c_code_generator::generate_code(ast, oss);

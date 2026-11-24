@@ -2,6 +2,7 @@
 #include "builder/dyn_var.h"
 #include "builder/static_var.h"
 #include "core/runtime.h"
+#include "modules/reliable_module.h"
 
 namespace net_blocks {
 
@@ -73,6 +74,10 @@ builder::dyn_var<int> framework::run_send_path(builder::dyn_var<connection_t*> c
 		}
 	}
 	
+	// This is a generation-time choice: reliable packets remain retained for retry.
+	if (!reliable_module::instance.isReliabilityEnabled()) {
+		runtime::return_send_buffer(p);
+	}
 	return ret_len;
 }
 

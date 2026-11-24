@@ -33,6 +33,9 @@ public:
 	void configDisableReliability(void) {
 		is_enabled = false;
 	}
+	bool isReliabilityEnabled(void) const {
+		return is_enabled;
+	}
 
 private:		
 	reliable_module() = default;
