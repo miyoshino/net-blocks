@@ -14,12 +14,14 @@ enum signaling_state_t {
 struct data_queue_t* nb__new_data_queue(void) {
 	struct data_queue_t * q = malloc(sizeof(struct data_queue_t));
 	q->current_elems = 0;
+	q->head_offset = 0;
 	return q;
 }
 void nb__free_data_queue(struct data_queue_t* q) {
 	free(q);
 }
 void nb__insert_data_queue(struct data_queue_t* q, char* buff, int len) {
+	nb__assert(q->current_elems < MAX_DATA_QUEUE_ELEMS, "nb__insert_data_queue: input queue overflow, the application is not reading fast enough");
 	int index = q->current_elems;
 	q->current_elems++;
 	q->data_queue_elems[index] = buff;
@@ -44,7 +46,40 @@ void nb__insert_accept_queue(nb__accept_queue_t* q, unsigned src_app_id, unsigne
 	q->packet[index] = packet;
 }
 
+#ifndef NB_STREAM_MODE
+#define NB_STREAM_MODE (0)
+#endif
+
+static inline void nb__pop_data_queue(struct data_queue_t* q) {
+	int i;
+	// TODO: Replace this with a circular queue
+	for (i = 1; i < q->current_elems; i++) {
+		q->data_queue_elems[i-1] = q->data_queue_elems[i];
+		q->data_queue_elems_size[i-1] = q->data_queue_elems_size[i];
+	}
+	q->current_elems--;
+	q->head_offset = 0;
+}
+
 int nb__read(nb__connection_t* c, char* buff, int max_len) {
+#if NB_STREAM_MODE
+	// Byte stream semantics (like recv(2) on a TCP socket): copy across
+	// segment boundaries and keep the unread rest for the next call
+	struct data_queue_t* q = c->input_queue;
+	int copied = 0;
+	while (copied < max_len && q->current_elems > 0) {
+		char* payload = q->data_queue_elems[0] + q->head_offset;
+		int avail = q->data_queue_elems_size[0] - q->head_offset;
+		int n = (max_len - copied) < avail ? (max_len - copied) : avail;
+		memcpy(buff + copied, payload, n);
+		copied += n;
+		if (n == avail)
+			nb__pop_data_queue(q);
+		else
+			q->head_offset += n;
+	}
+	return copied;
+#else
 	if (c->input_queue->current_elems == 0)
 		return 0;
 	char* payload = c->input_queue->data_queue_elems[0];
@@ -59,6 +94,24 @@ int nb__read(nb__connection_t* c, char* buff, int max_len) {
 	int copy_size = max_len < payload_size? max_len: payload_size;
 	memcpy(buff, payload, copy_size);
 	return copy_size;
+#endif
+}
+
+int nb__send_all(nb__connection_t* c, char* buff, int len) {
+	// nb__send may accept only part of the buffer when the reliability
+	// window is full. Keep running the main loop (to receive ACKs) until
+	// everything has been accepted.
+	// Note: this runs connection callbacks while waiting.
+	int sent = 0;
+	while (sent < len) {
+		int r = nb__send(c, buff + sent, len - sent);
+		if (r < 0)
+			return sent == 0 ? r : sent;
+		sent += r;
+		if (sent < len)
+			nb__main_loop_step();
+	}
+	return sent;
 }
 
 nb__connection_t* nb__accept(nb__connection_t* c, void (*callback)(int, nb__connection_t*)) {

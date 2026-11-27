@@ -83,6 +83,8 @@ void nb__reliable_redelivery_timer_cb(nb__timer*, void* param, unsigned long lon
 
 // Runtime API
 int nb__read(nb__connection_t*, char*, int);
+// Sends the whole buffer, running nb__main_loop_step while the send window is full
+int nb__send_all(nb__connection_t*, char*, int);
 nb__connection_t* nb__accept(nb__connection_t*, void (*)(int, nb__connection_t*));
 
 void nb__main_loop_step(void);

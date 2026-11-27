@@ -30,6 +30,7 @@ $(shell mkdir -p $(BUILD_DIR)/test/simple_test_inorder)
 $(shell mkdir -p $(BUILD_DIR)/test/simple_test_reliable)
 $(shell mkdir -p $(BUILD_DIR)/test/simple_test_posix)
 $(shell mkdir -p $(BUILD_DIR)/test/simple_test_linux)
+$(shell mkdir -p $(BUILD_DIR)/test/stream_test)
 $(shell mkdir -p $(BUILD_DIR)/runtime/mlx5_impl)
 $(shell mkdir -p $(BUILD_DIR)/runtime/posix)
 $(shell mkdir -p $(BUILD_DIR)/utils)
@@ -201,6 +202,14 @@ simple_test_posix_network: mlx5_runtime posix_interface $(SIMPLE_RUNTIME_OBJS)
 	$(CXX) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/runtime/mlx5_impl/halloc.o $(BUILD_DIR)/runtime/mlx5_impl/transport.o $(BUILD_DIR)/test/simple_test_posix/server.o -o $(BUILD_DIR)/test/simple_posix_network_server $(BUILD_DIR)/runtime/posix/network.o $(BUILD_DIR)/runtime/nb_mlx5_transport.o $(RDMA_CORE_FLAGS) -libverbs -lmlx5
 	$(CXX) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/runtime/mlx5_impl/halloc.o $(BUILD_DIR)/runtime/mlx5_impl/transport.o $(BUILD_DIR)/test/simple_test_posix/client.o -o $(BUILD_DIR)/test/simple_posix_network_client $(BUILD_DIR)/runtime/posix/network.o $(BUILD_DIR)/runtime/nb_mlx5_transport.o $(RDMA_CORE_FLAGS) -libverbs -lmlx5
 
+
+.PHONY: stream_test
+stream_test: executables $(SIMPLE_RUNTIME_OBJS)
+	$(CC) $(RCFLAGS) -c $(TEST_DIR)/test_stream/server.c -o $(BUILD_DIR)/test/stream_test/server.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)
+	$(CC) $(RCFLAGS) -c $(TEST_DIR)/test_stream/client.c -o $(BUILD_DIR)/test/stream_test/client.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)
+	$(CC) $(RCFLAGS) -c $(RUNTIME_DIR)/nb_ipc_transport.c -o $(BUILD_DIR)/runtime/nb_ipc_transport.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)
+	$(CC) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/test/stream_test/server.o $(BUILD_DIR)/runtime/nb_ipc_transport.o -o $(BUILD_DIR)/test/stream_server
+	$(CC) $(SIMPLE_RUNTIME_OBJS) $(BUILD_DIR)/test/stream_test/client.o $(BUILD_DIR)/runtime/nb_ipc_transport.o -o $(BUILD_DIR)/test/stream_client
 
 simple_test_run: simple_test
 	$(BUILD_DIR)/test/simple_server &

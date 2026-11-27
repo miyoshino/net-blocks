@@ -65,6 +65,8 @@ static void generate_connection_layout(std::string fname) {
 	conn_layout.generate_struct_decl(hoss, "nb__connection_t");
 	net_state.generate_struct_decl(hoss, "nb__net_state_t");
 	hoss << "static const int nb__packet_headroom = " << get_headroom() << ";" << std::endl;
+	// Segmentation removes message boundaries, so nb__read switches to byte stream semantics
+	hoss << "#define NB_STREAM_MODE (" << (segmentation_module::instance.isSegmentationEnabled() ? 1 : 0) << ")" << std::endl;
 	hoss.close();
 }
 

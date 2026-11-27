@@ -2,6 +2,7 @@
 #include "core/connection.h"
 #include "core/framework.h"
 #include "core/runtime.h"
+#include "modules/segmentation_module.h"
 
 namespace net_blocks {
 
@@ -36,7 +37,7 @@ void interface_module::destablish_impl(builder::dyn_var<connection_t*> c) {
 }
 
 builder::dyn_var<int> interface_module::send_impl(builder::dyn_var<connection_t*> c, builder::dyn_var<char*> buff, builder::dyn_var<int> len) {
-	return framework::instance.run_send_path(c, buff, len);
+	return segmentation_module::instance.send_impl(c, buff, len);
 }
 
 // This function is invoked when a packet is polled, 

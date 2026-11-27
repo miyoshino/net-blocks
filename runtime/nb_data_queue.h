@@ -9,6 +9,8 @@ struct data_queue_t {
 	char* data_queue_elems[MAX_DATA_QUEUE_ELEMS];
 	int data_queue_elems_size[MAX_DATA_QUEUE_ELEMS];
 	int current_elems;	
+	// Bytes of data_queue_elems[0] already consumed by nb__read (stream mode)
+	int head_offset;
 };
 typedef struct data_queue_t nb__data_queue_t;
 

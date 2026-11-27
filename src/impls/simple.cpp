@@ -17,6 +17,9 @@ int main(int argc, char* argv[]) {
 	reliable_module::instance.configEnableReliability();	
 	checksum_module::instance.configEnableChecksum();
 	checksum_module::instance.configChecksumType(checksum_module::checksum_type_t::full_packet);
+	// Split sends larger than one packet and read as a byte stream (TCP-like).
+	// The MTU must match the transport (IPC_MTU / LINUX_MTU / MLX5_MTU / ...)
+	segmentation_module::instance.configEnableSegmentation(1024);
 
 	payload_module::instance.init_module();
 	signaling_module::instance.init_module();	
