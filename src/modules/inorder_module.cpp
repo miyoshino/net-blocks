@@ -39,6 +39,10 @@ module::hook_status inorder_module::hook_establish(builder::dyn_var<connection_t
 	conn_layout.get(c, "last_recv_sequence") = 0;	
 
 	if (inorder_strategy == hold_forever) {
+		// Both ends start from the same initial sequence (see last_sent_sequence above),
+		// so expect exactly the first packet. Accepting any packet (0) would silently
+		// skip data when the first packet is lost or reordered.
+		conn_layout.get(c, "last_recv_sequence") = 1010;
 		for (builder::dyn_var<int> i = 0; i < INORDER_BUFFER_SIZE; i = i + 1) {
 			conn_layout.get(c, "inorder_buffer")[i] = 0;
 		}
@@ -82,6 +86,14 @@ module::hook_status inorder_module::hook_ingress(packet_t p) {
 		return module::hook_status::HOOK_DROP;
 	} else if (inorder_strategy == hold_forever) {
 		builder::dyn_var<unsigned int> packet_seq = net_packet["sequence_number"]->get_integer(p);
+		// Distance from the next expected sequence (wraps correctly with unsigned arithmetic).
+		// Duplicates of already delivered packets (retransmissions) are huge here.
+		builder::dyn_var<unsigned int> seq_ahead = packet_seq - last_seq - 1;
+		if (last_seq != 0 && seq_ahead >= INORDER_BUFFER_SIZE) {
+			// Duplicate or beyond the reorder window: storing it would overwrite
+			// the slot of a packet we still need. The ACK has already been sent.
+			return module::hook_status::HOOK_DROP;
+		}
 		if (last_seq == 0 || packet_seq == last_seq + 1) {
 			// All good, we are in order
 			// This particular check is responsibility of the payload module
@@ -96,17 +108,21 @@ module::hook_status inorder_module::hook_ingress(packet_t p) {
 			// Now that we have received this packet, maybe we have more out of order packets to deliver
 			for (builder::dyn_var<unsigned int> i = packet_seq + 1; i <= conn_layout.get(c, "max_ooo_sequence"); i = i + 1) {
 				builder::dyn_var<unsigned int> index = i % INORDER_BUFFER_SIZE;
-				if (conn_layout.get(c, "inorder_buffer")[index] != 0) {
-					p = conn_layout.get(c, "inorder_buffer")[index];
-					//if (!is_compatibility_mode)
-						net_packet["computed_total_len"]->set_integer(p, net_packet["total_len"]->get_integer(p));
-					builder::dyn_var<int> payload_len = net_packet["computed_total_len"]->get_integer(p) - ((net_packet.get_total_size()) - 1 - get_headroom());
-					if (payload_len != 0)
-						runtime::insert_data_queue(conn_layout.get(c, "input_queue"), net_packet["payload"]->get_addr(p), payload_len);	
-					conn_layout.get(c, "last_recv_sequence") = i;	
-					conn_layout.get(c, "inorder_buffer")[index] = 0;
-				} else 
-					break;	
+				packet_t p_ooo = conn_layout.get(c, "inorder_buffer")[index];
+				// Note: two separate ifs, the generated code does not short-circuit
+				// and would read the sequence number of a NULL packet
+				if (p_ooo == 0)
+					break;
+				if (net_packet["sequence_number"]->get_integer(p_ooo) != i)
+					break;
+				p = p_ooo;
+				//if (!is_compatibility_mode)
+					net_packet["computed_total_len"]->set_integer(p, net_packet["total_len"]->get_integer(p));
+				builder::dyn_var<int> payload_len = net_packet["computed_total_len"]->get_integer(p) - ((net_packet.get_total_size()) - 1 - get_headroom());
+				if (payload_len != 0)
+					runtime::insert_data_queue(conn_layout.get(c, "input_queue"), net_packet["payload"]->get_addr(p), payload_len);	
+				conn_layout.get(c, "last_recv_sequence") = i;	
+				conn_layout.get(c, "inorder_buffer")[index] = 0;
 			}
 			return module::hook_status::HOOK_CONTINUE;
 		} else {
