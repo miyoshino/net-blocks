@@ -87,10 +87,15 @@ module::hook_status reliable_module::hook_ingress(packet_t p) {
 		// dup acks are simply ignored for now
 		// TODO: implement retransmit on dup-ack
 		if (p_rem != 0) {
-			builder::dyn_var<runtime::timer_t*> t = runtime::to_void_ptr(net_packet["redelivery_timer"]->get_integer(p_rem));
-			runtime::remove_timer(t);
-			runtime::return_timer(t);		
-			conn_layout.get(c, "redelivery_buffer")[index] = 0;		
+			// The slot may already hold a newer packet (ack_seq + k * REDELIVERY_BUFFER_SIZE)
+			// when a late duplicate ACK arrives; only remove the packet this ACK is for.
+			// (Nested if: the generated code does not short-circuit &&)
+			if (net_packet["sequence_number"]->get_integer(p_rem) == ack_seq) {
+				builder::dyn_var<runtime::timer_t*> t = runtime::to_void_ptr(net_packet["redelivery_timer"]->get_integer(p_rem));
+				runtime::remove_timer(t);
+				runtime::return_timer(t);		
+				conn_layout.get(c, "redelivery_buffer")[index] = 0;		
+			}
 		}
 		return module::hook_status::HOOK_DROP;
 	}	
