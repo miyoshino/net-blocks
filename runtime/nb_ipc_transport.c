@@ -122,7 +122,8 @@ int nb__send_packet(char* buff, int len) {
 
 
 char* nb__request_send_buffer(void) {
-	return malloc(IPC_MTU);
+	// The generated code writes the frame at p + nb__packet_headroom
+	return malloc(nb__packet_headroom + IPC_MTU);
 }
 void* nb__return_send_buffer(char* p) {
 	free(p);
