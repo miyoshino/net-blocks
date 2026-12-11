@@ -27,6 +27,9 @@ public:
 	void configDisableRouting() {
 		is_enabled = false;
 	}
+	bool isRoutingEnabled(void) const {
+		return is_enabled;
+	}
 private:
 	routing_module() = default;
 public:

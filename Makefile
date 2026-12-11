@@ -113,6 +113,10 @@ $(BUILD_DIR)/runtime/nb_timer.o: $(RUNTIME_DIR)/nb_timer.c $(RUNTIME_INCLUDES)
 	$(CC) $(RCFLAGS) -o $@ $< -c -I $(SCRATCH_DIR) -I $(RUNTIME_DIR)
 
 
+# A generator that aborts midway leaves a truncated nb_rpc.c behind; without this
+# the next make would treat it as up to date.
+.DELETE_ON_ERROR:
+
 # RPC stacks, one per reliability mode (full, timeout, none).
 # Each mode gets its own scratch directory because gen_headers.h differs.
 RPC_MODES=full timeout none
@@ -164,6 +168,11 @@ rpc_test_run: rpc_test
 	$(BUILD_DIR)/test/rpc_client
 	sleep 1
 	pkill -9 rpc_server || true
+
+# Listening server accepting clients it has never seen, through utils/hub
+.PHONY: rpc_accept_test_run
+rpc_accept_test_run: rpc_test utils
+	$(TEST_DIR)/test_rpc/run_accept_test.sh $(BUILD_DIR)
 
 rpc_plain_test_run: rpc_plain_test
 	$(BUILD_DIR)/test/rpc_plain_server &

@@ -83,12 +83,23 @@ static void expect_status(unsigned int method, int status, const char* what) {
 		fail(what, -1);
 }
 
+// Usage: client                       default ids, stops the server at the end
+//        client <host> <app> <stop>     own ids, stops the server only if <stop> is 1
 int main(int argc, char* argv[]) {
+	const char* host = CLIENT_ID;
+	unsigned int app = CLIENT_APP;
+	int stop_server = 1;
+	if (argc >= 4) {
+		host = argv[1];
+		app = atoi(argv[2]);
+		stop_server = atoi(argv[3]);
+	}
+
 	nb__ipc_init("/tmp/ipc_socket", 0);
-	nb__my_host_id = inet_addr(CLIENT_ID);
+	nb__my_host_id = inet_addr(host);
 	nb__net_init();
 
-	conn = nb__establish(inet_addr(SERVER_ID), SERVER_APP, CLIENT_APP, callback);
+	conn = nb__establish(inet_addr(SERVER_ID), SERVER_APP, app, callback);
 
 	// Keep PARALLEL calls in flight until TOTAL_CALLS have completed
 	int steps = 0;
@@ -104,12 +115,14 @@ int main(int argc, char* argv[]) {
 	expect_status(METHOD_UNKNOWN, NB_RPC_NO_METHOD, "unknown method did not report NO_METHOD");
 	expect_status(METHOD_FAIL, NB_RPC_APP_ERROR, "failing handler did not report APP_ERROR");
 
-	nb__rpc_call(conn, METHOD_STOP, NULL, 0, on_stop, NULL);
-	run_until(&stop_done);
+	if (stop_server) {
+		nb__rpc_call(conn, METHOD_STOP, NULL, 0, on_stop, NULL);
+		run_until(&stop_done);
+	}
 
 	nb__destablish(conn);
 	if (failures == 0) {
-		printf("PASS: %d calls, %d in parallel\n", completed, PARALLEL);
+		printf("PASS [%s:%u]: %d calls, %d in parallel\n", host, app, completed, PARALLEL);
 		return 0;
 	}
 	printf("FAILED: %d failures\n", failures);

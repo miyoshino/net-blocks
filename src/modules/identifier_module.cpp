@@ -1,6 +1,8 @@
 #include "modules/identifier_module.h"
 #include "modules/reliable_module.h"
 #include "modules/checksum_module.h"
+#include "modules/routing_module.h"
+#include "modules/rpc_module.h"
 
 #include "core/runtime.h"
 #include <arpa/inet.h>
@@ -15,6 +17,11 @@ identifier_module identifier_module::instance;
 #define QUEUE_EVENT_ESTABLISHED (0)
 #define QUEUE_EVENT_READ_READY (1)
 #define QUEUE_EVENT_ACCEPT_READY (2)
+// A listening connection created a connection for an RPC request (see runtime/nb_runtime.h)
+#define QUEUE_EVENT_RPC_ACCEPTED (3)
+
+// The generated nb__establish, called from the ingress path to accept RPC clients
+static builder::dyn_var<connection_t*(unsigned int, unsigned int, unsigned int, void*)> establish_fn = builder::as_global("nb__establish");
 
 
 void identifier_module::init_module(void) {
@@ -221,6 +228,32 @@ module::hook_status identifier_module::hook_ingress(packet_t p) {
 	builder::dyn_var<unsigned long long> src_host_id = net_packet["src_host_id"]->get_integer(p);
 	builder::dyn_var<connection_t*> c = retrieve_connection(dst_app_id, src_app_id, src_host_id);
 
+	if (rpc_module::instance.isRPCEnabled() && flow_identifier == flow_identifier_t::src_dst_identifier) {
+		// Accept RPC clients right here instead of queueing the packet for nb__accept:
+		// the packet is processed before its buffer goes away, in order, and later
+		// requests from the same client find the connection directly.
+		// This runs before the exact match check below so that the accepted packet
+		// continues on that same path (a second HOOK_CONTINUE return after the
+		// wildcard lookup trips an assertion in BuildIt while extracting the code).
+		if (c == 0) {
+			builder::dyn_var<unsigned int> rpc_type = net_packet["rpc_type"]->get_integer(p);
+			if (rpc_type == rpc_module::RPC_REQ) {
+				builder::dyn_var<connection_t*> listener = retrieve_wildcard_connection(dst_app_id);
+				if (listener != 0) {
+					// establish takes the global host id, which the routing module carries
+					builder::dyn_var<unsigned int> src_global_id;
+					if (routing_module::instance.isRoutingEnabled())
+						src_global_id = net_packet["src_global_id"]->get_integer(p);
+					else
+						src_global_id = src_host_id;
+					builder::dyn_var<void*> callback = conn_layout.get(listener, "callback_f");
+					c = establish_fn(src_global_id, src_app_id, dst_app_id, callback);
+					// Tell the application before the request is dispatched on the new connection
+					conn_layout.get(listener, "callback_f")(QUEUE_EVENT_RPC_ACCEPTED, c);
+				}
+			}
+		}
+	}
 
 	if (c != 0) {
 		net_packet["flow_identifier"]->set_integer(p, runtime::to_ull(c));
@@ -238,6 +271,13 @@ module::hook_status identifier_module::hook_ingress(packet_t p) {
 		
 	
 	if (c != 0) {
+		if (rpc_module::instance.isRPCEnabled()) {
+			builder::dyn_var<unsigned int> rpc_type = net_packet["rpc_type"]->get_integer(p);
+			// Requests were accepted above, so this is a response for a
+			// connection that no longer exists
+			if (rpc_type != 0)
+				return module::hook_status::HOOK_DROP;
+		}
 		runtime::insert_accept_queue(conn_layout.get(c, "accept_queue"), src_app_id, src_host_id, p);
 		// At this point we will fire an accept event
 		conn_layout.get(c, "callback_f")(QUEUE_EVENT_ACCEPT_READY, c);

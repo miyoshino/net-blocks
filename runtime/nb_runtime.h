@@ -13,6 +13,10 @@ extern "C" {
 #define QUEUE_EVENT_ESTABLISHED (0)
 #define QUEUE_EVENT_READ_READY (1)
 #define QUEUE_EVENT_ACCEPT_READY (2)
+// RPC stacks only: a listening connection received a request from a new client
+// and created a connection for it (passed to the callback). The request is
+// dispatched on that connection right after the callback returns.
+#define QUEUE_EVENT_RPC_ACCEPTED (3)
 
 static inline int nb__connection_t_size(void) {
 	return sizeof(nb__connection_t);

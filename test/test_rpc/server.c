@@ -39,11 +39,20 @@ static void handle_stop(nb__connection_t* c, unsigned int req_id, char* req, int
 	running = 0;
 }
 
+static int accepted = 0;
 static void callback(int event, nb__connection_t* c) {
+	if (event == QUEUE_EVENT_RPC_ACCEPTED)
+		accepted++;
 }
 
+// Usage: server                  point to point with one client, connection set up by the server
+//        server listen <clients>  through utils/hub, accepts <clients> clients it does not know
 int main(int argc, char* argv[]) {
-	nb__ipc_init("/tmp/ipc_socket", 1);
+	int listen_mode = argc >= 3 && strcmp(argv[1], "listen") == 0;
+	int expected_clients = listen_mode ? atoi(argv[2]) : 0;
+
+	// The hub is the only process in bind mode, everyone else connects to it
+	nb__ipc_init("/tmp/ipc_socket", listen_mode ? 0 : 1);
 	nb__my_host_id = inet_addr(SERVER_ID);
 	nb__net_init();
 
@@ -52,7 +61,11 @@ int main(int argc, char* argv[]) {
 	nb__rpc_register(METHOD_FAIL, handle_fail);
 	nb__rpc_register(METHOD_STOP, handle_stop);
 
-	nb__connection_t* conn = nb__establish(inet_addr(CLIENT_ID), CLIENT_APP, SERVER_APP, callback);
+	nb__connection_t* conn;
+	if (listen_mode)
+		conn = nb__establish(nb__wildcard_host_identifier, 0, SERVER_APP, callback);
+	else
+		conn = nb__establish(inet_addr(CLIENT_ID), CLIENT_APP, SERVER_APP, callback);
 
 	while (running) {
 		nb__main_loop_step();
@@ -67,6 +80,10 @@ int main(int argc, char* argv[]) {
 	for (int i = 0; i < 100; i++)
 		nb__main_loop_step();
 	nb__destablish(conn);
-	printf("Server done\n");
+	if (listen_mode && accepted != expected_clients) {
+		printf("Server FAILED: accepted %d clients, expected %d\n", accepted, expected_clients);
+		return 1;
+	}
+	printf("Server done, accepted %d clients\n", accepted);
 	return 0;
 }
