@@ -1,6 +1,7 @@
 #include "modules/inorder_module.h"
 #include "modules/payload_module.h"
 #include "modules/reliable_module.h"
+#include "modules/rpc_module.h"
 
 
 namespace net_blocks {
@@ -135,6 +136,9 @@ module::hook_status inorder_module::hook_ingress(packet_t p) {
 			return module::hook_status::HOOK_DROP;
 		}
 	} else {
+		// With the RPC module above, it decides which packets reach the data queue
+		if (rpc_module::instance.isRPCEnabled())
+			return module::hook_status::HOOK_CONTINUE;
 		builder::dyn_var<int> payload_len = net_packet["computed_total_len"]->get_integer(p) - ((net_packet.get_total_size()) - 1 - get_headroom());
 		if (payload_len != 0)
 			runtime::insert_data_queue(conn_layout.get(c, "input_queue"), net_packet["payload"]->get_addr(p), payload_len);	

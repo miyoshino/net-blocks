@@ -19,6 +19,9 @@ public:
 	void configInorderStrategy(inorder_strategy_t t) {
 		inorder_strategy = t;
 	}
+	inorder_strategy_t getInorderStrategy(void) const {
+		return inorder_strategy;
+	}
 	
 	void init_module(void);
 

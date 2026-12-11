@@ -136,6 +136,24 @@ $(BUILD_DIR)/runtime/rpc_%/nb_runtime.o: $(RUNTIME_DIR)/nb_runtime.c $(RUNTIME_I
 .PHONY: rpc_stacks
 rpc_stacks: $(foreach m,$(RPC_MODES),$(BUILD_DIR)/runtime/rpc_$(m)/nb_rpc.o $(BUILD_DIR)/runtime/rpc_$(m)/nb_runtime.o)
 
+# Plain nb__send / nb__read (rpc_type 0) over the RPC stack, reusing test_simple
+RPC_NONE_RUNTIME_OBJS=$(BUILD_DIR)/runtime/rpc_none/nb_rpc.o $(BUILD_DIR)/runtime/rpc_none/nb_runtime.o $(BUILD_DIR)/runtime/nb_timer.o
+
+.PHONY: rpc_plain_test
+rpc_plain_test: $(RPC_NONE_RUNTIME_OBJS)
+	mkdir -p $(BUILD_DIR)/test/rpc_plain_test
+	$(CC) $(RCFLAGS) -c $(TEST_DIR)/test_simple/server.c -o $(BUILD_DIR)/test/rpc_plain_test/server.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)/rpc_none
+	$(CC) $(RCFLAGS) -c $(TEST_DIR)/test_simple/client.c -o $(BUILD_DIR)/test/rpc_plain_test/client.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)/rpc_none
+	$(CC) $(RCFLAGS) -c $(RUNTIME_DIR)/nb_ipc_transport.c -o $(BUILD_DIR)/test/rpc_plain_test/nb_ipc_transport.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)/rpc_none
+	$(CC) $(RPC_NONE_RUNTIME_OBJS) $(BUILD_DIR)/test/rpc_plain_test/server.o $(BUILD_DIR)/test/rpc_plain_test/nb_ipc_transport.o -o $(BUILD_DIR)/test/rpc_plain_server
+	$(CC) $(RPC_NONE_RUNTIME_OBJS) $(BUILD_DIR)/test/rpc_plain_test/client.o $(BUILD_DIR)/test/rpc_plain_test/nb_ipc_transport.o -o $(BUILD_DIR)/test/rpc_plain_client
+
+rpc_plain_test_run: rpc_plain_test
+	$(BUILD_DIR)/test/rpc_plain_server &
+	sleep 1
+	$(BUILD_DIR)/test/rpc_plain_client
+	pkill -9 rpc_plain_serve || true
+
 
 
 RDMA_CORE_FLAGS=-I$(RDMA_CORE_PATH)/include -L$(RDMA_CORE_PATH)/lib -Wl,--rpath,$(RDMA_CORE_PATH)/lib

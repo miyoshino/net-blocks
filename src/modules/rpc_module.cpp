@@ -1,6 +1,8 @@
 #include "modules/rpc_module.h"
 #include "modules/payload_module.h"
 #include "modules/inorder_module.h"
+#include "modules/reliable_module.h"
+#include <cassert>
 
 namespace net_blocks {
 
@@ -9,6 +11,16 @@ rpc_module rpc_module::instance;
 void rpc_module::init_module(void) {
 	if (!is_enabled)
 		return;
+
+	// The RPC module delivers to the application itself and treats the response
+	// as the ACK, so the modules below must not hold back or acknowledge packets:
+	// hold_forever / drop_out_of_order deliver buffered packets that never pass
+	// through this module, and reliable ACKs skip this module's send hook.
+	// Configure these modules before calling init_module on this one.
+	assert(inorder_module::instance.getInorderStrategy() == inorder_module::no_inorder
+		&& "RPC module requires inorder strategy no_inorder");
+	assert(!reliable_module::instance.isReliabilityEnabled()
+		&& "RPC module requires the reliable module to be disabled");
 
 	// Header fields. All of them are byte aligned full width integers:
 	// sub-byte packing goes through set_bits_lower, which is not usable yet.
@@ -95,8 +107,21 @@ module::hook_status rpc_module::hook_send(builder::dyn_var<connection_t*> c, pac
 }
 
 module::hook_status rpc_module::hook_ingress(packet_t p) {
-	// Request dispatch and response matching are added in a later step
-	return module::hook_status::HOOK_CONTINUE;
+	builder::dyn_var<connection_t*> c = runtime::to_void_ptr(net_packet["flow_identifier"]->get_integer(p));
+	builder::dyn_var<unsigned int> type = net_packet["rpc_type"]->get_integer(p);
+
+	if (type == 0) {
+		// Plain packet from nb__send: hand it to nb__read through the data queue,
+		// which the inorder module leaves to this module when RPC is enabled
+		builder::dyn_var<int> payload_len = net_packet["computed_total_len"]->get_integer(p) - ((net_packet.get_total_size()) - 1 - get_headroom());
+		if (payload_len != 0)
+			runtime::insert_data_queue(conn_layout.get(c, "input_queue"), net_packet["payload"]->get_addr(p), payload_len);
+		return module::hook_status::HOOK_CONTINUE;
+	}
+
+	// RPC_REQ / RPC_RESP / RPC_ERR never go to the data queue.
+	// Dispatch and response matching are added in the next step.
+	return module::hook_status::HOOK_DROP;
 }
 
 }
