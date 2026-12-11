@@ -76,7 +76,7 @@ dep:
 
 
 .PHONY: executables
-executables: $(BUILD_DIR)/impls/simple
+executables: $(BUILD_DIR)/impls/simple $(BUILD_DIR)/impls/rpc
 
 
 $(LIBRARY): $(OBJS)
@@ -90,6 +90,9 @@ $(BUILD_DIR)/impls/%.o: $(SRC_DIR)/impls/%.cpp $(INCLUDES)
 	$(CXX) $(CFLAGS) $< -o $@ $(INCLUDE_FLAG) -c
 
 $(BUILD_DIR)/impls/simple: $(BUILD_DIR)/impls/simple.o $(LIBRARY)
+	$(CXX) -o $@ $< $(LINKER_FLAGS)
+
+$(BUILD_DIR)/impls/rpc: $(BUILD_DIR)/impls/rpc.o $(LIBRARY)
 	$(CXX) -o $@ $< $(LINKER_FLAGS)
 
 
@@ -108,6 +111,30 @@ $(BUILD_DIR)/runtime/nb_runtime_simple.o: $(RUNTIME_DIR)/nb_runtime.c $(RUNTIME_
 
 $(BUILD_DIR)/runtime/nb_timer.o: $(RUNTIME_DIR)/nb_timer.c $(RUNTIME_INCLUDES)
 	$(CC) $(RCFLAGS) -o $@ $< -c -I $(SCRATCH_DIR) -I $(RUNTIME_DIR)
+
+
+# RPC stacks, one per reliability mode (full, timeout, none).
+# Each mode gets its own scratch directory because gen_headers.h differs.
+RPC_MODES=full timeout none
+
+.PRECIOUS: $(SCRATCH_DIR)/rpc_%/nb_rpc.c
+$(SCRATCH_DIR)/rpc_%/nb_rpc.c: $(BUILD_DIR)/impls/rpc
+	mkdir -p $(SCRATCH_DIR)/rpc_$*
+	$(BUILD_DIR)/impls/rpc $(SCRATCH_DIR)/rpc_$*/gen_headers.h $(SCRATCH_DIR)/rpc_$*/nb_rpc.c $* 2> $(SCRATCH_DIR)/rpc_$*/proto.txt
+	cat $(SCRATCH_DIR)/rpc_$*/proto.txt
+
+.PRECIOUS: $(BUILD_DIR)/runtime/rpc_%/nb_rpc.o
+$(BUILD_DIR)/runtime/rpc_%/nb_rpc.o: $(SCRATCH_DIR)/rpc_%/nb_rpc.c $(RUNTIME_INCLUDES)
+	mkdir -p $(BUILD_DIR)/runtime/rpc_$*
+	$(CC) $(RCFLAGS) $< -o $@ -c -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)/rpc_$*
+
+.PRECIOUS: $(BUILD_DIR)/runtime/rpc_%/nb_runtime.o
+$(BUILD_DIR)/runtime/rpc_%/nb_runtime.o: $(RUNTIME_DIR)/nb_runtime.c $(RUNTIME_INCLUDES) $(SCRATCH_DIR)/rpc_%/nb_rpc.c
+	mkdir -p $(BUILD_DIR)/runtime/rpc_$*
+	$(CC) $(RCFLAGS) -o $@ $< -c -I $(SCRATCH_DIR)/rpc_$* -I $(RUNTIME_DIR)
+
+.PHONY: rpc_stacks
+rpc_stacks: $(foreach m,$(RPC_MODES),$(BUILD_DIR)/runtime/rpc_$(m)/nb_rpc.o $(BUILD_DIR)/runtime/rpc_$(m)/nb_runtime.o)
 
 
 

@@ -10,6 +10,7 @@
 #include "modules/checksum_module.h"
 #include "modules/signaling_module.h"
 #include "modules/routing_module.h"
+#include "modules/rpc_module.h"
 #include "builder/builder_context.h"
 #include "blocks/c_code_generator.h"
 #include "blocks/rce.h"
