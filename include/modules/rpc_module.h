@@ -9,8 +9,17 @@
 // the remaining high bits are a per-slot generation number.
 #define RPC_SLOT_BITS (5)
 #define RPC_NUM_SLOTS (1 << RPC_SLOT_BITS)
+// rpc_req_id is 16 bits: the generation takes the bits above the slot
+#define RPC_NUM_GENS (1 << (16 - RPC_SLOT_BITS))
 #define RPC_TIMEOUT_MS (50)
 #define RPC_MAX_RETRIES (5)
+
+// Status codes passed to continuations, keep in sync with runtime/nb_runtime.h
+#define RPC_STATUS_OK (0)
+#define RPC_STATUS_NO_METHOD (1)
+#define RPC_STATUS_APP_ERROR (2)
+// Returned by nb__rpc_call when every slot is in flight
+#define RPC_STATUS_BUSY (-1)
 
 namespace net_blocks {
 
@@ -51,6 +60,9 @@ public:
 	module::hook_status hook_send(builder::dyn_var<connection_t*> c, packet_t,
 		builder::dyn_var<char*> buff, builder::dyn_var<unsigned int> len, builder::dyn_var<int*> ret_len);
 	module::hook_status hook_ingress(packet_t);
+
+	// Emits nb__rpc_call_raw / nb__rpc_respond / nb__rpc_respond_error
+	void gen_api(std::ostream &oss);
 
 	void configEnableRPC(void) {
 		is_enabled = true;

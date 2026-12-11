@@ -236,3 +236,24 @@ unsigned short nb__do_ip_checksum(unsigned char* p, size_t len) {
 	lower = htons(lower);
 	return lower;
 }
+
+
+// RPC method table, shared by all connections. Indexed by rpc_method_id
+// (8 or 16 bits depending on the generated stack).
+static nb__rpc_handler_t nb__rpc_handlers[1 << 16];
+
+void nb__rpc_register(unsigned int method_id, nb__rpc_handler_t handler) {
+	nb__rpc_handlers[method_id & 0xffff] = handler;
+}
+
+int nb__rpc_dispatch(void* c, unsigned int req_id, unsigned int method_id, char* buf, int len) {
+	nb__rpc_handler_t h = nb__rpc_handlers[method_id & 0xffff];
+	if (h == NULL)
+		return 0;
+	h((nb__connection_t*)c, req_id, buf, len);
+	return 1;
+}
+
+void nb__rpc_complete(void* cont, void* user, char* buf, int len, int status) {
+	((nb__rpc_cont_t)cont)(user, buf, len, status);
+}

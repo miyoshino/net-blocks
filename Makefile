@@ -148,6 +148,23 @@ rpc_plain_test: $(RPC_NONE_RUNTIME_OBJS)
 	$(CC) $(RPC_NONE_RUNTIME_OBJS) $(BUILD_DIR)/test/rpc_plain_test/server.o $(BUILD_DIR)/test/rpc_plain_test/nb_ipc_transport.o -o $(BUILD_DIR)/test/rpc_plain_server
 	$(CC) $(RPC_NONE_RUNTIME_OBJS) $(BUILD_DIR)/test/rpc_plain_test/client.o $(BUILD_DIR)/test/rpc_plain_test/nb_ipc_transport.o -o $(BUILD_DIR)/test/rpc_plain_client
 
+# Request/response RPC over IPC on the none-mode stack
+.PHONY: rpc_test
+rpc_test: $(RPC_NONE_RUNTIME_OBJS)
+	mkdir -p $(BUILD_DIR)/test/rpc_test
+	$(CC) $(RCFLAGS) -c $(TEST_DIR)/test_rpc/server.c -o $(BUILD_DIR)/test/rpc_test/server.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)/rpc_none
+	$(CC) $(RCFLAGS) -c $(TEST_DIR)/test_rpc/client.c -o $(BUILD_DIR)/test/rpc_test/client.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)/rpc_none
+	$(CC) $(RCFLAGS) -c $(RUNTIME_DIR)/nb_ipc_transport.c -o $(BUILD_DIR)/test/rpc_test/nb_ipc_transport.o -I $(RUNTIME_DIR) -I $(SCRATCH_DIR)/rpc_none
+	$(CC) $(RPC_NONE_RUNTIME_OBJS) $(BUILD_DIR)/test/rpc_test/server.o $(BUILD_DIR)/test/rpc_test/nb_ipc_transport.o -o $(BUILD_DIR)/test/rpc_server
+	$(CC) $(RPC_NONE_RUNTIME_OBJS) $(BUILD_DIR)/test/rpc_test/client.o $(BUILD_DIR)/test/rpc_test/nb_ipc_transport.o -o $(BUILD_DIR)/test/rpc_client
+
+rpc_test_run: rpc_test
+	$(BUILD_DIR)/test/rpc_server &
+	sleep 1
+	$(BUILD_DIR)/test/rpc_client
+	sleep 1
+	pkill -9 rpc_server || true
+
 rpc_plain_test_run: rpc_plain_test
 	$(BUILD_DIR)/test/rpc_plain_server &
 	sleep 1

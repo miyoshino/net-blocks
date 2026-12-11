@@ -90,6 +90,37 @@ void nb__main_loop_step(void);
 void nb__set_user_data(nb__connection_t*, void* user_data);
 void* nb__get_user_data(nb__connection_t*);
 
+// RPC API (only defined in stacks generated with the RPC module)
+// Status codes, keep in sync with include/modules/rpc_module.h
+#define NB_RPC_OK (0)
+#define NB_RPC_NO_METHOD (1)
+#define NB_RPC_APP_ERROR (2)
+// Returned by nb__rpc_call when every slot of the connection is in flight
+#define NB_RPC_BUSY (-1)
+
+// Runs inside nb__main_loop_step. req points into the received packet and is
+// valid only until the handler returns. (c, req_id) can be kept to respond later.
+typedef void (*nb__rpc_handler_t)(nb__connection_t* c, unsigned int req_id, char* req, int len);
+// resp is valid only until the continuation returns. On an error status resp is NULL.
+typedef void (*nb__rpc_cont_t)(void* user, char* resp, int len, int status);
+
+void nb__rpc_register(unsigned int method_id, nb__rpc_handler_t handler);
+
+// Generated
+int nb__rpc_call_raw(nb__connection_t* c, unsigned int method_id, char* buf, int len, void* cont, void* user);
+int nb__rpc_respond(nb__connection_t* c, unsigned int req_id, char* buf, int len);
+int nb__rpc_respond_error(nb__connection_t* c, unsigned int req_id, int status);
+
+// Returns the req_id (> 0), or NB_RPC_BUSY
+static inline int nb__rpc_call(nb__connection_t* c, unsigned int method_id, char* buf, int len,
+		nb__rpc_cont_t cont, void* user) {
+	return nb__rpc_call_raw(c, method_id, buf, len, (void*)cont, user);
+}
+
+// Called from generated code
+int nb__rpc_dispatch(void* c, unsigned int req_id, unsigned int method_id, char* buf, int len);
+void nb__rpc_complete(void* cont, void* user, char* buf, int len, int status);
+
 
 
 
