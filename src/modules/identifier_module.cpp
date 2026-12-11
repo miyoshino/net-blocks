@@ -241,9 +241,9 @@ module::hook_status identifier_module::hook_ingress(packet_t p) {
 		runtime::insert_accept_queue(conn_layout.get(c, "accept_queue"), src_app_id, src_host_id, p);
 		// At this point we will fire an accept event
 		conn_layout.get(c, "callback_f")(QUEUE_EVENT_ACCEPT_READY, c);
-	} else {
-		runtime::nb_assert(false, "Failed to lookup connection");
 	}
+	// [muBench] 接続のない相手からのフレームは、abort せずに捨てる（下の HOOK_DROP に進む）。
+	// 元は nb_assert(false, "Failed to lookup connection") でプロセスごと終了していた。
 	
 	// It is okay to drop the packet even if we have a wildcard match, the packet will be reprocessed again
 	// when the establish path is run for the new packet
