@@ -20,7 +20,7 @@ void signaling_module_after::init_module(void) {
 
 
 module::hook_status signaling_module_after::hook_establish(builder::dyn_var<connection_t*> c,
-	builder::dyn_var<unsigned int> h, builder::dyn_var<unsigned int> a, builder::dyn_var<unsigned int> sa) {
+	builder::dyn_var<unsigned long long> h, builder::dyn_var<unsigned int> a, builder::dyn_var<unsigned int> sa) {
 
 	if (h == runtime::wildcard_host_identifier || a == 0) {	
 		conn_layout.get(c, "signaling_state") = signaling_module::SIGNAL_NA;

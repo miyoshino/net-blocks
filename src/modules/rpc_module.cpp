@@ -71,7 +71,7 @@ void rpc_module::init_module(void) {
 }
 
 module::hook_status rpc_module::hook_establish(builder::dyn_var<connection_t*> c,
-	builder::dyn_var<unsigned int> remote_host, builder::dyn_var<unsigned int> remote_app,
+	builder::dyn_var<unsigned long long> remote_host, builder::dyn_var<unsigned int> remote_app,
 	builder::dyn_var<unsigned int> local_app) {
 
 	conn_layout.get(c, "rpc_tx_type") = 0;

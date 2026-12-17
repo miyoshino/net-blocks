@@ -18,7 +18,7 @@ void interface_module::init_module(void) {
 	
 }
 
-builder::dyn_var<connection_t*> interface_module::establish_impl(builder::dyn_var<unsigned int> host_id, builder::dyn_var<unsigned int> app_id, 
+builder::dyn_var<connection_t*> interface_module::establish_impl(builder::dyn_var<unsigned long long> host_id, builder::dyn_var<unsigned int> app_id, 
 	builder::dyn_var<unsigned int> ca, callback_t callback) {
 	// Establish a new connection object
 	builder::dyn_var<connection_t*> c;

@@ -29,7 +29,7 @@ extern builder::dyn_var<void* (void)> new_accept_queue;
 extern builder::dyn_var<void (void*)> free_accept_queue;
 extern builder::dyn_var<void (void*, void*)> insert_accept_queue;
 
-extern builder::dyn_var<unsigned int> my_host_id;
+extern builder::dyn_var<unsigned long long> my_host_id;
 extern builder::dyn_var<unsigned long long> my_local_host_id;
 
 extern builder::dyn_var<void (void*)> debug_packet;
@@ -41,7 +41,7 @@ extern builder::dyn_var<void (char*)> return_send_buffer;
 
 extern builder::dyn_var<void*> net_state_obj;
 
-extern builder::dyn_var<unsigned int> wildcard_host_identifier;
+extern builder::dyn_var<unsigned long long> wildcard_host_identifier;
 
 // timer related functions
 extern const char timer_t_name[];
@@ -57,7 +57,7 @@ extern builder::dyn_var<void(timer_t*)> remove_timer;
 extern const char routing_table_entry_name[];
 using rte_t = builder::name<routing_table_entry_name>;
 
-extern builder::dyn_var<unsigned long long(unsigned int, rte_t*, int)> routing_lookup_from_global;
+extern builder::dyn_var<unsigned long long(unsigned long long, rte_t*, int)> routing_lookup_from_global;
 extern builder::dyn_var<unsigned short(unsigned char*, size_t)> do_ip_checksum;
 
 // general utility functions

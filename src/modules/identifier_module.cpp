@@ -21,7 +21,7 @@ identifier_module identifier_module::instance;
 #define QUEUE_EVENT_RPC_ACCEPTED (3)
 
 // The generated nb__establish, called from the ingress path to accept RPC clients
-static builder::dyn_var<connection_t*(unsigned int, unsigned int, unsigned int, void*)> establish_fn = builder::as_global("nb__establish");
+static builder::dyn_var<connection_t*(unsigned long long, unsigned int, unsigned int, void*)> establish_fn = builder::as_global("nb__establish");
 
 
 void identifier_module::init_module(void) {
@@ -180,7 +180,7 @@ void identifier_module::delete_connection(builder::dyn_var<unsigned int> appid,
 	}
 }
 module::hook_status identifier_module::hook_establish(builder::dyn_var<connection_t*> c, 
-	builder::dyn_var<unsigned int> h, builder::dyn_var<unsigned int> a, builder::dyn_var<unsigned int> sa) {	
+	builder::dyn_var<unsigned long long> h, builder::dyn_var<unsigned int> a, builder::dyn_var<unsigned int> sa) {	
 
 	builder::dyn_var<unsigned long long> host_local_id = runtime::routing_lookup_from_global(h, 
 		get_state("routing_table"), get_state("routing_table_len"));
@@ -240,8 +240,11 @@ module::hook_status identifier_module::hook_ingress(packet_t p) {
 			if (rpc_type == rpc_module::RPC_REQ) {
 				builder::dyn_var<connection_t*> listener = retrieve_wildcard_connection(dst_app_id);
 				if (listener != 0) {
-					// establish takes the global host id, which the routing module carries
-					builder::dyn_var<unsigned int> src_global_id;
+					// establish takes a host id. With routing, that is the global id the
+					// routing module carries. Without routing (a single L2 segment), the
+					// sender's link-layer id (e.g. its MAC) already names the peer, and
+					// establish maps it to itself when no routing table is set.
+					builder::dyn_var<unsigned long long> src_global_id;
 					if (routing_module::instance.isRoutingEnabled())
 						src_global_id = net_packet["src_global_id"]->get_integer(p);
 					else

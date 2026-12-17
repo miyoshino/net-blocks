@@ -39,7 +39,7 @@ void routing_module::init_module(void) {
 }
 
 module::hook_status routing_module::hook_establish(builder::dyn_var<connection_t*> c,
-	builder::dyn_var<unsigned int> h, builder::dyn_var<unsigned int> a, builder::dyn_var<unsigned int> sa) {
+	builder::dyn_var<unsigned long long> h, builder::dyn_var<unsigned int> a, builder::dyn_var<unsigned int> sa) {
 	conn_layout.get(c, "dst_global_id") = sa;
 	return module::hook_status::HOOK_CONTINUE;
 }

@@ -34,7 +34,7 @@ struct routing_table_entry {
 	unsigned int global_id;
 	unsigned long long local_id;
 };
-unsigned long long nb__routing_table_lookup_from_global(unsigned int, struct routing_table_entry*, int routing_table_size);
+unsigned long long nb__routing_table_lookup_from_global(unsigned long long, struct routing_table_entry*, int routing_table_size);
 unsigned short nb__do_ip_checksum(unsigned char*, size_t len);
 
 // Data queue methods
@@ -81,7 +81,7 @@ void nb__linux_runtime_deinit(void);
 void nb__run_ingress_step (void*, int);
 int nb__send (nb__connection_t* arg0, char* arg1, int arg2);
 void nb__destablish (nb__connection_t* arg0);
-nb__connection_t* nb__establish (unsigned int arg0, unsigned int arg1, unsigned int arg2, void (*arg3)(int, nb__connection_t*));
+nb__connection_t* nb__establish (unsigned long long arg0, unsigned int arg1, unsigned int arg2, void (*arg3)(int, nb__connection_t*));
 void nb__net_init (void);
 void nb__reliable_redelivery_timer_cb(nb__timer*, void* param, unsigned long long to);
 
@@ -130,7 +130,7 @@ void nb__rpc_complete(void* cont, void* user, char* buf, int len, int status);
 
 
 extern char nb__reuse_mtu_buffer[];
-extern unsigned int nb__my_host_id;
+extern unsigned long long nb__my_host_id;
 extern unsigned long long nb__my_local_host_id;
 extern nb__net_state_t* nb__net_state;
 extern unsigned long long nb__wildcard_host_identifier;

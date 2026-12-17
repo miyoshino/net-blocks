@@ -157,7 +157,7 @@ void nb__main_loop_step(void) {
 
 // Set this at init 
 //char nb__my_host_id[6] = {0};
-unsigned int nb__my_host_id;
+unsigned long long nb__my_host_id;
 unsigned long long nb__my_local_host_id;
 
 nb__net_state_t* nb__net_state;
@@ -204,7 +204,7 @@ void* nb__get_user_data(nb__connection_t* c) {
 	return c->user_data;
 }
 
-unsigned long long nb__routing_table_lookup_from_global(unsigned int local_id, struct routing_table_entry* entries, int routing_table_size) {
+unsigned long long nb__routing_table_lookup_from_global(unsigned long long local_id, struct routing_table_entry* entries, int routing_table_size) {
 	// When routing table is not initalized, the local ids are the same as the global ids
 	if (entries == NULL)
 		return (unsigned long long) local_id;
